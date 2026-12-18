@@ -2,6 +2,7 @@ import os
 import stat
 from pathlib import Path
 
+from tdeploy.questions import format_env
 from tdeploy.runner import run, run_streaming
 from tdeploy.ui import confirm, print_error, print_success, print_warning
 
@@ -34,8 +35,11 @@ def check_or_install():
         raise SystemExit(1)
 
 
-def rollout_service(compose_file: Path, service: str) -> int:
+def rollout_service(compose_file: Path, service: str, env: dict[str, str] | None = None) -> int:
+    """Roll a service out; env: variables of its deploy answers, for the compose interpolation."""
+    settings = f" ({format_env(env)})" if env else ""
     return run_streaming(
         ["docker", "rollout", "-f", str(compose_file), service],
-        status_message=f"Rolling out {service}...",
+        status_message=f"Rolling out {service}{settings}...",
+        env=env,
     )

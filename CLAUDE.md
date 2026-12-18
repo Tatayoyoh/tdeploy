@@ -22,8 +22,10 @@ tdeploy/              # Main package
   cli.py              # sys.argv parsing, dispatch to deploy/rollback/self-upgrade
   ui.py               # Rich Console singleton, print_success/error/warning/step, confirm()
   runner.py           # run() with spinner, run_streaming() for long ops, CommandError exception
-  compose.py          # find_compose_file(), parse_services() via PyYAML
-  docker_rollout.py   # check_or_install(), rollout_service()
+  compose.py          # find_compose_file(), parse_services(), service_labels() via PyYAML
+  docker_rollout.py   # check_or_install(), rollout_service(env)
+  questions.py        # deploy-time questions from tdeploy.<name>.option<N> labels -> env vars
+  behind.py           # services behind a gateway (tdeploy.behind): switch gateway, recreate, wait healthy, switch back
   config.py           # unified .tdeploy YAML load()/save()
   history.py          # deploy history in .tdeploy (legacy .tdeploy_history fallback)
   registry.py         # docker login from .tdeploy registry block (login_if_configured)
@@ -71,3 +73,9 @@ uv run python -m nuitka --onefile --python-flag=-m --output-dir=dist --output-fi
 - Rollback puts git in detached HEAD state (expected)
 - Sequential rollouts per service (not parallel) to avoid resource contention
 - `yaml.safe_load` used (never `yaml.load`) for security
+- Deploy answers reach the containers only through compose interpolation (`${VAR:-default}`): tdeploy passes them in the
+  env of `docker rollout` / `docker compose`, never writes them to a file. Preselected answer = running container env
+- Services with `tdeploy.behind=<gateway>` are eligible despite container_name/ports: recreated (not rolled out) between
+  two rollouts of the gateway, all questions asked before build. Failure leaves the gateway switched, never back onto a
+  service that is not healthy
+- Inside `console.status()` use `runner.capture()` (no spinner): rich allows a single live display

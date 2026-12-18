@@ -32,12 +32,24 @@ def run(
     return result
 
 
+def capture(command: list[str]) -> str:
+    """Run a command without spinner (usable inside another live display), return its stdout."""
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise CommandError(" ".join(command), result.returncode, result.stderr or "")
+    return result.stdout.strip()
+
+
 def run_streaming(
     command: list[str],
     status_message: str,
     cwd: str | None = None,
+    env: dict[str, str] | None = None,
 ) -> int:
-    """Run command with full terminal access (supports interactive prompts like SSH passphrase)."""
+    """Run command with full terminal access (supports interactive prompts like SSH passphrase).
+
+    env: variables added to the environment of the command (e.g. for docker compose interpolation).
+    """
     console.print(f"  [bold cyan]{status_message}[/bold cyan]")
     try:
         tty = open("/dev/tty", "r")
@@ -48,6 +60,7 @@ def run_streaming(
             command,
             cwd=cwd,
             stdin=tty or sys.stdin,
+            env={**os.environ, **env} if env else None,
         )
     finally:
         if tty:

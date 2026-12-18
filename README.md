@@ -10,6 +10,8 @@ Interactive CLI tool for **zero-downtime** Docker Compose deployments via [docke
 - Multi-select checkbox for service selection (auto-selected when only one service)
 - Optional docker compose build
 - Rolling deploy service by service (`docker rollout`)
+- Deploy-time questions declared in compose labels, answers passed as environment variables
+- Services that cannot be rolled out (`container_name`, `ports`) restarted behind a gateway service switched meanwhile
 - Deployment history tracking (`.tdeploy`)
 - One-command rollback to previous commit
 
@@ -19,9 +21,10 @@ Interactive rollout flow:
 3. Detects `docker-compose.yaml` / `docker-compose.yml` in current directory
 4. Asks whether to git pull (before selection, so the compose file is up to date)
 5. Presents service selection (multi-select checkbox; auto-selected if only one)
-6. Asks whether to docker compose build
-7. Runs `docker rollout` for each selected service
-8. Records commit ID in `.tdeploy`
+6. Asks the deployment options of the selected services (labels `tdeploy.<name>.option<N>`)
+7. Asks whether to docker compose build
+8. Restarts the services behind a gateway (label `tdeploy.behind`), then runs `docker rollout` for each other selected service
+9. Records commit ID in `.tdeploy`
 
 ## Installation
 
@@ -50,6 +53,58 @@ tdeploy rollback
 ```
 
 Checks out the previous commit (from `.tdeploy`), then runs the deployment flow without the git pull prompt.
+
+## Deployment options (compose labels)
+
+A service declares the questions tdeploy asks when it is deployed, one per name, its options in the order of
+their number:
+
+```yaml
+  proxy:
+    environment:
+      - MAINTENANCE=${MAINTENANCE:-false}
+      - GATEWAY=${GATEWAY:-local}
+    labels:
+      - "tdeploy.maintenance.option1=false"
+      - "tdeploy.maintenance.option2=true"
+      - "tdeploy.gateway.option1=local"
+      - "tdeploy.gateway.option2=https://standby.example.com/router"
+```
+
+- The answer sets the variable of the name in upper case (`MAINTENANCE`, `GATEWAY`; `-` and `.` become `_`) in
+  the environment of the `docker rollout` / `docker compose` commands: the compose file uses it by interpolation,
+  so a `docker compose up` run without tdeploy falls back to `.env` or to the default. tdeploy warns about a
+  variable the service config never interpolates.
+- An option is a plain value, or assignments `name=value;name=value` setting several variables:
+  `tdeploy.gateway.option2=gateway=https://standby.example.com/router;gateway_timeout=30`.
+- The option preselected is the one the running container has: Enter keeps the service as it is.
+- A question with a single option is not asked, its option is applied.
+
+## Services behind a gateway
+
+A service docker-rollout cannot scale up (`container_name`, `ports`, too big to run twice) is excluded from the
+rollout, unless it names the service that takes its calls while it restarts:
+
+```yaml
+  heavy-service:
+    container_name: heavy-service
+    labels:
+      - "tdeploy.behind=proxy"
+```
+
+Selected, it is deployed in three steps, the questions of the gateway asked twice (while it restarts, after):
+
+1. the gateway is rolled out with its answers for the restart (e.g. `gateway=https://standby…`): once
+   docker-rollout has stopped the old gateway container, no call is in progress on the service;
+2. the service is recreated (`docker compose up --no-deps --force-recreate`) and tdeploy waits until it is healthy
+   (30 min at most);
+3. the gateway is rolled out with its answers for after (preselected: its setting before the update).
+
+- The gateway must be a rollable service of the same compose file. Its healthcheck should fail as long as it
+  cannot serve with its answers for the restart: docker-rollout then rolls step 1 back and nothing is recreated.
+- A service not healthy at step 2 stops the deployment with the gateway left switched. Run `tdeploy` again once it
+  is fixed: a gateway already on its setting for the restart is not rolled out again.
+- Several services behind the same gateway are recreated together, with a single switch.
 
 ## Configuration (`.tdeploy`)
 
