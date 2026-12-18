@@ -6,7 +6,6 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "inquirerpy>=0.3.4",
-    "nuitka[app]>=4.0.8",
     "pyyaml>=6.0",
     "rich>=15.0.0",
 ]
@@ -18,8 +17,7 @@ tdeploy = "tdeploy.cli:main"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.nuitka]
-mode = "onefile"
-output-dir = "dist"
-output-filename = "tdeploy"
-include-package = "rich._unicode_data"
+[dependency-groups]
+dev = [
+    "pyinstaller>=6.22",
+]

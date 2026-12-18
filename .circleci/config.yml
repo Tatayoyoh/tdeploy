@@ -16,20 +16,12 @@ commands:
             curl -LsSf https://astral.sh/uv/install.sh | sh
             echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
 
-  install-build-deps:
-    description: Install system dependencies for Nuitka
-    steps:
-      - run:
-          name: Install patchelf and ccache
-          command: sudo apt-get update && sudo apt-get install -y patchelf ccache
-
 jobs:
   build-linux-x86_64:
     executor: linux
     steps:
       - checkout
       - install-uv
-      - install-build-deps
       - restore_cache:
           keys:
             - uv-{{ checksum "uv.lock" }}
@@ -43,16 +35,14 @@ jobs:
             - .venv
             - ~/.cache/uv
       - run:
-          name: Build binary with Nuitka
+          name: Build binary with PyInstaller
           command: |
-            uv run python -m nuitka \
-              --onefile \
-              --python-flag=-m \
-              --output-dir=dist \
-              --output-filename=tdeploy \
-              --include-package=rich._unicode_data \
-              tdeploy
-          no_output_timeout: 20m
+            uv run pyinstaller --onefile --noconfirm --name tdeploy \
+              --distpath dist --workpath build --specpath build \
+              tdeploy/__main__.py
+      - run:
+          name: Smoke test binary
+          command: dist/tdeploy --version && dist/tdeploy --help
       - run:
           name: Package artifact
           command: |

@@ -7,3 +7,4 @@ venv
 .tdeploy
 docker-compose.yaml
 .vscode
+build

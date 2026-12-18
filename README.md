@@ -143,16 +143,10 @@ Host Prerequisites
 - Git
 - [uv](https://docs.astral.sh/uv/) for project management
 
-## Binary build (Nuitka)
+## Binary build (PyInstaller)
 
-System prerequisites:
 ```bash
-sudo apt install patchelf ccache
-```
-
-Build:
-```bash
-uv run python -m nuitka --onefile --python-flag=-m --output-dir=dist --output-filename=tdeploy --include-package=rich._unicode_data tdeploy
+uv run pyinstaller --onefile --noconfirm --name tdeploy --distpath dist --workpath build --specpath build tdeploy/__main__.py
 ```
 
 Produces a standalone `dist/tdeploy` binary you can copy to any server.

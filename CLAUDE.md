@@ -10,7 +10,7 @@
 - `rich` for terminal UI (console, panels, spinners, colors)
 - `InquirerPy` for interactive prompts (checkbox multi-select, confirm)
 - `PyYAML` for parsing docker-compose files
-- `Nuitka` for single-file binary compilation
+- `PyInstaller` (dev group) for single-file binary bundling
 - `hatchling` as build backend
 
 ## Project structure
@@ -63,8 +63,7 @@ uv run tdeploy       # Run in dev mode
 ## Build
 
 ```bash
-sudo apt install patchelf ccache   # Required by Nuitka
-uv run python -m nuitka --onefile --python-flag=-m --output-dir=dist --output-filename=tdeploy --include-package=rich._unicode_data tdeploy
+uv run pyinstaller --onefile --noconfirm --name tdeploy --distpath dist --workpath build --specpath build tdeploy/__main__.py
 ```
 
 ## Important notes

@@ -1,6 +1,5 @@
 import json
 import os
-import shutil
 import stat
 import sys
 import tempfile
@@ -31,23 +30,15 @@ def _get_latest_release() -> tuple[str, str]:
 
 def _current_binary_path() -> Path:
     """Return path of running tdeploy binary."""
-    # Nuitka defines the `__compiled__` module global only in compiled builds.
-    if "__compiled__" not in globals():
+    # PyInstaller sets `sys.frozen` only in bundled builds.
+    if not getattr(sys, "frozen", False):
         # Running via `uv run` / `python -m` — not a compiled binary
         raise RuntimeError(
             "self-upgrade only works with the compiled binary, not via python/uv"
         )
-    # Nuitka onefile extracts its payload to a temp dir and runs it there, so
-    # sys.executable points at the extracted payload (/tmp/onefile_*/python3),
-    # not the launched binary. sys.argv[0] holds the real onefile binary path
-    # (Nuitka resolves it to an absolute path even when launched via PATH).
-    argv0 = sys.argv[0]
-    path = Path(argv0)
-    if not path.is_absolute():
-        resolved = shutil.which(argv0)
-        if resolved:
-            path = Path(resolved)
-    return path.resolve()
+    # PyInstaller onefile unpacks its payload to /tmp/_MEI*, but sys.executable
+    # still points at the launched binary (absolute, even when run via PATH).
+    return Path(sys.executable).resolve()
 
 
 def run_self_upgrade():
@@ -92,9 +83,14 @@ def run_self_upgrade():
         original_mode = binary_path.stat().st_mode
         os.chmod(tmp_path, original_mode | stat.S_IEXEC)
 
+        # PyInstaller onefile reads modules lazily from the binary file itself: once
+        # it is swapped, any first-time import (e.g. rich's unicode tables) crashes.
+        # Render the success message before the swap, write it raw after.
+        with console.capture() as capture:
+            print_success(f"Upgraded: {__version__} → {latest_version}")
+
         # Atomic replace
         os.replace(tmp_path, binary_path)
-        print_success(f"Upgraded: {__version__} → {latest_version}")
 
     except Exception as e:
         # Cleanup temp file on failure
@@ -102,3 +98,5 @@ def run_self_upgrade():
             os.unlink(tmp_path)
         print_error(f"Upgrade failed: {e}")
         raise SystemExit(1)
+
+    sys.stdout.write(capture.get())
