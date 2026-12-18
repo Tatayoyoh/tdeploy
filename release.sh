@@ -31,11 +31,14 @@ sed -i "s/^version = \".*\"/version = \"${VERSION}\"/" pyproject.toml
 # Update version in tdeploy/__init__.py
 sed -i "s/__version__ = \".*\"/__version__ = \"${VERSION}\"/" tdeploy/__init__.py
 
+# Update project version in uv.lock (keeps locked dependency versions)
+uv lock
+
 echo "Bumped to ${VERSION}"
 echo ""
 
 # Commit + tag + push
-git add pyproject.toml tdeploy/__init__.py
+git add pyproject.toml tdeploy/__init__.py uv.lock
 git commit -m "Release ${TAG}"
 git tag "${TAG}"
 git push
